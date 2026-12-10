@@ -275,10 +275,6 @@ func downloadBundleToFile(ctx context.Context, diagClient *diagbridge.Client, ou
 		}
 	}()
 
-	if err := tmp.Chmod(0o600); err != nil {
-		return 0, err
-	}
-
 	cw := &countingWriter{w: tmp}
 	if err := diagClient.Bundle(ctx, cw); err != nil {
 		return 0, err

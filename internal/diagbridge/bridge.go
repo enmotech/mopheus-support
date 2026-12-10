@@ -150,7 +150,7 @@ func (s *Server) withAudit(next http.Handler) http.Handler {
 		rec := &statusRecorder{ResponseWriter: w, status: http.StatusOK}
 		next.ServeHTTP(rec, r)
 
-		fp := "sha256:unknown"
+		fp := tunnel.UnknownFingerprint
 		if pm, ok := r.Context().Value(peerContextKey{}).(peerMeta); ok && pm.Fingerprint != "" {
 			fp = pm.Fingerprint
 		}
@@ -329,7 +329,12 @@ func (s *Server) runDiag(ctx context.Context, subArgs ...string) ([]byte, error)
 			errMsg = errMsg[:2048] + "..."
 		}
 		code := "DIAG_EXEC_FAILED"
-		if strings.Contains(errMsg, "DIAG_SYSTEMD_UNAVAILABLE") {
+		switch {
+		case strings.Contains(errMsg, "DIAG_BUNDLE_FORBIDDEN_IN_TASK"):
+			code = "DIAG_BUNDLE_FORBIDDEN_IN_TASK"
+		case strings.Contains(errMsg, "DIAG_SYSTEMD_FORBIDDEN_IN_TASK"):
+			code = "DIAG_SYSTEMD_FORBIDDEN_IN_TASK"
+		case strings.Contains(errMsg, "DIAG_SYSTEMD_UNAVAILABLE"):
 			code = "DIAG_SYSTEMD_UNAVAILABLE"
 		}
 		return nil, &diagExecError{code: code, message: errMsg}
@@ -342,7 +347,10 @@ func (s *Server) writeExecError(w http.ResponseWriter, err error) {
 	var de *diagExecError
 	if errors.As(err, &de) {
 		status := http.StatusBadGateway
-		if de.code == "DIAG_SYSTEMD_UNAVAILABLE" {
+		switch de.code {
+		case "DIAG_BUNDLE_FORBIDDEN_IN_TASK", "DIAG_SYSTEMD_FORBIDDEN_IN_TASK":
+			status = http.StatusForbidden
+		case "DIAG_SYSTEMD_UNAVAILABLE":
 			status = http.StatusServiceUnavailable
 		}
 		writeJSONError(w, status, de.code, de.message)

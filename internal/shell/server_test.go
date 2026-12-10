@@ -6,6 +6,7 @@ import (
 	"net"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"sync"
 	"testing"
@@ -205,5 +206,48 @@ func TestShellRejectsInteractiveSession(t *testing.T) {
 	}
 	if !strings.Contains(auditBuf.String(), "event=shell_exec_rejected") {
 		t.Errorf("expected shell_exec_rejected in audit log, got:\n%s", auditBuf.String())
+	}
+}
+
+func TestShellSignalKilledExitCode(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("POSIX kill -9 signal semantics are Unix-only")
+	}
+
+	var auditBuf syncBuffer
+	srv, err := shell.NewServer(shell.Config{AuditWriter: &auditBuf})
+	if err != nil {
+		t.Fatalf("NewServer: %v", err)
+	}
+	t.Cleanup(func() { _ = srv.Close() })
+
+	c1, c2 := newLoopbackConnPair(t)
+	done := make(chan struct{})
+	const peerFP = "sha256:sigkill00001"
+	go func() {
+		defer close(done)
+		srv.HandleConn(tunnel.Conn{
+			Conn:            c2,
+			PeerKey:         "nodekey:testpeer",
+			PeerFingerprint: peerFP,
+		})
+	}()
+
+	var outBuf, errBuf bytes.Buffer
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	code, err := shell.RunCommand(ctx, c1, "kill -9 $$", nil, &outBuf, &errBuf)
+	_ = c1.Close()
+	<-done
+
+	if err != nil {
+		t.Fatalf("RunCommand: %v", err)
+	}
+	if code != 137 {
+		t.Fatalf("exit code = %d; want 137 (128+SIGKILL)", code)
+	}
+	wantAudit := `event=shell_exec_done peer=` + peerFP + ` command="kill -9 $$" exit_code=137`
+	if !strings.Contains(auditBuf.String(), wantAudit) {
+		t.Fatalf("audit log missing %q:\n%s", wantAudit, auditBuf.String())
 	}
 }

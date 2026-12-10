@@ -129,6 +129,9 @@ func TestCLIValidationAndHelp(t *testing.T) {
 	if code, _, errStr := run("open", "--mode", "root", "--allow-key", "nodekey:abc"); code != 2 || !strings.Contains(errStr, "invalid --mode") {
 		t.Fatalf("open invalid mode code=%d err=%q", code, errStr)
 	}
+	if code, _, errStr := run("open", "--ttl", "3h", "--allow-key", "nodekey:abc"); code != 2 || !strings.Contains(errStr, "exceeds maximum") {
+		t.Fatalf("open ttl over max code=%d err=%q", code, errStr)
+	}
 	if code, _, errStr := run("logs", "tc123", "--source", "bad"); code != 2 || !strings.Contains(errStr, "invalid --source") {
 		t.Fatalf("logs invalid source code=%d err=%q", code, errStr)
 	}

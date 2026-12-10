@@ -74,6 +74,7 @@ mopheus-support exec "<tc-addr>" --key-file "$KEY_FILE" -- <command...>
 | Connection timeout / tunnel expired | The host tunnel hit its TTL or was closed with `Ctrl-C`; ask the host operator to run `mopheus-support open` again and share a fresh `tc...` address. |
 | Rejected by `AllowClient` | Confirm the active client key matches the host allowlist (`mopheus-support open --allow-key <nodekey>`). Stop retrying until keys match. |
 | `DIAG_SYSTEMD_UNAVAILABLE` | Host is non-Linux, not systemd-managed, or lacks journal read permission. Fall back to `--source daemon` and report the limitation. |
+| `403 DIAG_SYSTEMD_FORBIDDEN_IN_TASK` / `403 DIAG_BUNDLE_FORBIDDEN_IN_TASK` | The remote `mopheus-support open` process was mistakenly started inside a Mopheus task sandbox (`MOPHEUS_DAEMON_TASK_TOKEN` set). Stop retrying `--source systemd` and `bundle`; continue with `inspect` + `logs --source daemon`, or ask the operator to run `mopheus-support open` directly on the host outside the sandbox. |
 | Shell refused on port `22` (`--mode readonly`) | Do not retry `exec`; complete triage with read-only commands or request explicit `--mode shell` authorization. |
 
 ## Step 5: Root-Cause Report

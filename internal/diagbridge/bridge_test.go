@@ -53,6 +53,14 @@ func runFakeMopheus(args []string) {
 			"args":          sub,
 		})
 	case "logs":
+		if os.Getenv("FAKE_MOPHEUS_FORBIDDEN_IN_TASK") == "1" {
+			for idx := 0; idx < len(sub)-1; idx++ {
+				if sub[idx] == "--source" && sub[idx+1] == "systemd" {
+					fmt.Fprintln(os.Stderr, "DIAG_SYSTEMD_FORBIDDEN_IN_TASK: forbidden inside agent task sandbox; stop retrying")
+					os.Exit(1)
+				}
+			}
+		}
 		if os.Getenv("FAKE_MOPHEUS_FAIL_SYSTEMD") == "1" {
 			for idx := 0; idx < len(sub)-1; idx++ {
 				if sub[idx] == "--source" && sub[idx+1] == "systemd" {
@@ -69,6 +77,10 @@ func runFakeMopheus(args []string) {
 			"entries":       []map[string]any{{"level": "error", "msg": "sample"}},
 		})
 	case "bundle":
+		if os.Getenv("FAKE_MOPHEUS_FORBIDDEN_IN_TASK") == "1" {
+			fmt.Fprintln(os.Stderr, "DIAG_BUNDLE_FORBIDDEN_IN_TASK: forbidden inside agent task sandbox; stop retrying")
+			os.Exit(1)
+		}
 		gw := gzip.NewWriter(os.Stdout)
 		_, _ = io.WriteString(gw, "fake-sanitized-tar-content:"+profile)
 		_ = gw.Close()
@@ -259,5 +271,27 @@ func TestDiagBridgePropagatesSystemdUnavailable(t *testing.T) {
 	_, err = client.Logs(context.Background(), diagbridge.LogsQuery{Source: "systemd"})
 	if err == nil || !strings.Contains(err.Error(), "DIAG_SYSTEMD_UNAVAILABLE") {
 		t.Fatalf("expected DIAG_SYSTEMD_UNAVAILABLE error, got %v", err)
+	}
+}
+
+func TestDiagBridgePropagatesTaskSandboxForbidden(t *testing.T) {
+	t.Setenv("FAKE_MOPHEUS_DIAG", "1")
+	t.Setenv("FAKE_MOPHEUS_FORBIDDEN_IN_TASK", "1")
+	selfBin, err := os.Executable()
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	srv := diagbridge.NewServer(diagbridge.Config{Binary: selfBin})
+	t.Cleanup(func() { _ = srv.Close() })
+
+	client := diagbridge.NewClient(newPipeDialer(srv, "sha256:998877665544"))
+
+	if _, err := client.Logs(context.Background(), diagbridge.LogsQuery{Source: "systemd"}); err == nil || !strings.Contains(err.Error(), "403 DIAG_SYSTEMD_FORBIDDEN_IN_TASK") {
+		t.Fatalf("expected 403 DIAG_SYSTEMD_FORBIDDEN_IN_TASK, got %v", err)
+	}
+	var buf bytes.Buffer
+	if err := client.Bundle(context.Background(), &buf); err == nil || !strings.Contains(err.Error(), "403 DIAG_BUNDLE_FORBIDDEN_IN_TASK") {
+		t.Fatalf("expected 403 DIAG_BUNDLE_FORBIDDEN_IN_TASK, got %v", err)
 	}
 }

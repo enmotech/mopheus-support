@@ -102,12 +102,15 @@ func ValidatePublicKey(raw string) (string, error) {
 	return pub.String(), nil
 }
 
+// UnknownFingerprint is the audit sentinel used when a peer public key is unavailable.
+const UnknownFingerprint = "sha256:unknown"
+
 // Fingerprint returns a stable short SHA-256 fingerprint for a node public key
 // suitable for live terminal audit logs.
 func Fingerprint(nodeKey string) string {
 	trimmed := strings.TrimSpace(nodeKey)
 	if trimmed == "" {
-		return "sha256:unknown"
+		return UnknownFingerprint
 	}
 	sum := sha256.Sum256([]byte(trimmed))
 	return "sha256:" + hex.EncodeToString(sum[:6])

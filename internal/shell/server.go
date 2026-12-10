@@ -13,7 +13,6 @@ package shell
 import (
 	"crypto/ed25519"
 	"crypto/rand"
-	"errors"
 	"fmt"
 	"io"
 	"net"
@@ -121,7 +120,7 @@ func (s *Server) Close() error {
 
 func (s *Server) sessionHandler(peerKey, peerFP string) ssh.Handler {
 	if peerFP == "" {
-		peerFP = "sha256:unknown"
+		peerFP = tunnel.UnknownFingerprint
 	}
 	return func(sess ssh.Session) {
 		s.auditf("event=shell_session_open peer=%s", peerFP)
@@ -200,14 +199,6 @@ func runWithPipes(sess ssh.Session, cmd *exec.Cmd) int {
 		return extractExitCode(err)
 	}
 	return 0
-}
-
-func extractExitCode(err error) int {
-	var exitErr *exec.ExitError
-	if errors.As(err, &exitErr) {
-		return exitErr.ExitCode()
-	}
-	return 1
 }
 
 func (s *Server) auditf(format string, args ...any) {
