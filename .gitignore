@@ -1,0 +1,35 @@
+# Go build artifacts and binaries
+/mopheus-support
+/mopheus-support.exe
+/bin/
+/dist/
+*.exe
+*.exe~
+*.dll
+*.so
+*.dylib
+*.test
+*.out
+coverage.txt
+coverage.html
+
+# Go workspace file
+go.work
+go.work.sum
+
+# Local secrets, keys, and diagnostic bundles
+*.key
+*.pem
+*.private.json
+.env
+.env.*
+mopheus-diag-*.tar.gz
+
+# Editor and OS files
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+*.swp
+*.swo
+.worktrees/
